@@ -28,6 +28,8 @@ For commands whose behaviour is "call this SDK method, render the result," patch
 
 Use this style when the point of the test is the **command wiring + formatting**, not the wire shape.
 
+For how a command handles a **server refusal**, have the mock raise the exception the SDK itself builds for that status: feed an `httpx.Response` carrying the error envelope to `polyswarm_api.core.parse_response` and raise what it raises (`tests/deletion_test.py`). The test then gets the SDK's exception class for the status and the SDK's `.request` attributes, instead of a hand-built request that keeps passing after the SDK renames or remaps them.
+
 ## Style 2 — VCR cassettes
 
 For end-to-end coverage (the CLI calling the SDK calling a recorded server), `tests/cli_test.py` uses `vcrpy`. Each test has two fixtures in `tests/vcr/`:

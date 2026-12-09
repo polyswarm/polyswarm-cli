@@ -58,7 +58,7 @@ src/polyswarm/
 │   ├── search.py / report.py / sandbox.py / engine.py / live.py / historical.py /
 │   │   download.py / metadata.py / tags.py / links.py / families.py / rules.py /
 │   │   report_template.py / notification_webhook.py / notification.py / account.py /
-│   │   event.py / bundle.py / sample.py / scan.py
+│   │   event.py / bundle.py / deletion.py / sample.py / scan.py
 │   └── utils.py            ← click-facing helpers (validate_key, validate_id, parse_hashes,
 │                             any_provided decorator)
 ├── formatters/            ← output renderers
