@@ -704,6 +704,47 @@ class TextOutput(base.BaseOutput):
             output.append(self._white(f'URL: {zip_task.url}'))
         return self._output(output, write)
 
+    def artifact_deletion(self, deletion, write=True):
+        output = []
+        output.append(self._white('============================= Artifact Deletion ============================='))
+        output.append(self._blue(f'ID: {deletion.id}'))
+        output.append(self._white(f'Instance ID: {deletion.instance_id}'))
+        output.append(self._white(f'SHA256: {deletion.sha256}'))
+        output.append(self._white(f'Artifact Type: {deletion.artifact_type}'))
+        output.append(self._white(f'Community: {deletion.community}'))
+        if deletion.created:
+            output.append(self._white(f'Created: {pretty_print_datetime(deletion.created)}'))
+        if deletion.updated:
+            output.append(self._white(f'Updated: {pretty_print_datetime(deletion.updated)}'))
+        state = deletion.state
+        state_writer = self._green if state == 'COMPLETED' else (self._red if state == 'FAILED' else self._yellow)
+        output.append(state_writer(f'State: {state}'))
+        if deletion.completed:
+            output.append(self._white(f'Completed: {pretty_print_datetime(deletion.completed)}'))
+        if deletion.error:
+            output.append(self._red(f'Error: {deletion.error}'))
+        result = deletion.result
+        if result is not None:
+            counters = (('Instances Deleted', result.instances_deleted),
+                        ('Objects Purged', result.objects_purged),
+                        ('Objects Already Absent', result.objects_already_absent),
+                        ('Archives Requeued', result.archives_requeued),
+                        ('Bundles Withdrawn', result.bundles_withdrawn))
+            for label, count in counters:
+                if count is not None:
+                    output.append(self._white(f'{label}: {count}'))
+            if result.objects_retained:
+                # Yellow: bytes the deletion left in place, each under the server's reason code.
+                # see specs/03-formatters.md § Artifact deletions
+                output.append(self._yellow('Objects Retained:'))
+                self._open_group()
+                for retained in result.objects_retained:
+                    output.append(self._yellow(f'{retained["reason"]}: {retained["count"]}'))
+                self._close_group()
+            else:
+                output.append(self._white('Objects Retained: none'))
+        return self._output(output, write)
+
     def report_task(self, report, write=True):
         output = []
         output.append(self._white('============================= Report ============================='))
