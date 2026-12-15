@@ -14,7 +14,7 @@ How command output is rendered: the `BaseOutput` interface, the concrete formatt
 
 ## The interface — `base.py`
 
-`BaseOutput(output, **kwargs)` holds the output stream and exposes a method per resource type, each raising `NotImplementedError`. The set includes (non-exhaustive): `artifact_instance`, `historical_result`, `hunt`, `hunt_deletion`, `local_artifact`, `ruleset`, `ruleset_favorite`, `ioc`, `iocs`, `known_host`, `metadata`, `artifact_metadata`, `tag_link`, `family`, `tag`, `known_good`, `sandbox_list`, `sandbox_task`, `sandbox_tasks`, `bundle_task`, `sample`. Concrete formatters add further methods as command families grow (e.g. `report_task`, `webhook`, `llm_prompt_config`, `metadata_field_properties`); keep `text` and `json` in sync.
+`BaseOutput(output, **kwargs)` holds the output stream and exposes a method per resource type, each raising `NotImplementedError`. The set includes (non-exhaustive): `artifact_instance`, `historical_result`, `hunt`, `hunt_deletion`, `local_artifact`, `ruleset`, `ruleset_favorite`, `ioc`, `iocs`, `known_host`, `metadata`, `artifact_metadata`, `tag_link`, `family`, `tag`, `known_good`, `sandbox_list`, `sandbox_task`, `sandbox_tasks`, `bundle_task`, `artifact_deletion`, `sample`. Concrete formatters add further methods as command families grow (e.g. `report_task`, `webhook`, `llm_prompt_config`, `metadata_field_properties`); keep `text` and `json` in sync.
 
 ## Concrete formatters
 
@@ -38,6 +38,39 @@ Formatters don't set exit codes — that's `ExceptionHandlingGroup`'s job, by ex
 2. Implement it in `TextOutput` and `JSONOutput` (and the hash formatters if it carries hashes).
 3. Match the style of the existing labelled blocks for text output.
 4. Call it from the command (`output.<resource>(...)`), iterating if the SDK method returns a generator.
+
+## Artifact deletions
+
+`artifact_deletion` renders the `ArtifactDeletion` resource that `deletion create` and `deletion get` return (SDK 4.10.0; see [`05-sdk-contract.md`](./05-sdk-contract.md) §Current floor). The text block, in order:
+
+```
+============================= Artifact Deletion =============================
+ID: 61437722155206311
+Instance ID: 30711954081537520
+SHA256: 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f
+Artifact Type: FILE
+Community: private-acme
+Created: 2026-12-08 19:00:00 UTC
+Updated: 2026-12-08 19:02:11 UTC
+State: COMPLETED
+Completed: 2026-12-08 19:02:11 UTC
+Instances Deleted: 3
+Objects Purged: 7
+Objects Already Absent: 1
+Archives Requeued: 1
+Bundles Withdrawn: 2
+Objects Retained:
+	PUBLIC_STORE: 1
+	SHARED_WITH_LIVE_ARTIFACT: 2
+```
+
+- **State colour:** `COMPLETED` green, `FAILED` red, anything else (`QUEUED`, `RUNNING`, or a state added later) yellow, the same three-way split as the LLM report state in `sample`.
+- **`Error:`** renders, in red, whenever the server sends an `error` code, which it does for a `FAILED` deletion. It is printed verbatim: what each code means is the server's to say.
+- **Timestamps:** the SDK parses `created`, `updated` and `completed` into datetimes, so they go through `pretty_print_datetime`, as `known_good` does. `Completed:` appears only once there is a value.
+- **Counters:** each of the five comes from the SDK's `ArtifactDeletionResult`. One the server left out is `None` there and its line is omitted, never shown as `None` or `0`. With no `result` at all, no counter lines and no `Objects Retained` line render.
+- **`Objects Retained`** lists `REASON: count`, one per entry and indented, in **yellow**: these are copies of the bytes the deletion left in place. Yellow rather than red because retaining is an outcome the server reports on purpose, not a failure, and it can sit under a green `COMPLETED`: the deletion finished, and this is what it did not remove. The reason codes are printed verbatim, for the same reason as `Error:`. An empty list renders `Objects Retained: none`. The entries are subscripted: `{reason, count}` is the server's shape for them, and an entry missing either is a producer bug, not something to render half of.
+
+`JSONOutput` dumps the resource's `.json`, the server's payload unchanged. `SHA256Output` prints the deletion's `sha256`. The resource carries no sha1 or md5, so `SHA1Output` and `MD5Output` do not implement the method.
 
 ## Engine names in assertion lines
 

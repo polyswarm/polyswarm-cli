@@ -36,6 +36,7 @@ The top-level command groups, what each is for, and the primary `polyswarm-api` 
 | `account` (`account.py`) | Account whois / features | `account_whois`, `account_features` |
 | `notification` / webhooks (`notification.py`, `notification_webhook.py`) | Notification webhook CRUD | `notification_webhook_{create,get,update,delete,list}` |
 | `bundle` (`bundle.py`) | Sample bundle tasks | `sample_bundle_task_create`, `sample_bundle_task_get`, `sample_bundle_download` |
+| `deletion` (`deletion.py`) | Delete a file from the team's private community: `create <instance-id>` requests it, `get <deletion-id>` follows it. The server runs the deletion in the background, so `create` returns at once and `get` reports progress; both render one `artifact_deletion` block (see [03-formatters.md](./03-formatters.md) §Artifact deletions). Ids take `validate_id`, as `bundle` does. Server refusals are rendered as described in §Deletion refusals below. SDK 4.10.0, guaranteed by the pin (see [05-sdk-contract.md](./05-sdk-contract.md) §Current floor) | `instance_deletion_create`, `instance_deletion_get` |
 | `sample` (`sample.py`) | Fetch a consolidated sample view | `sample` |
 
 > **`live feed --since` defaults to 86400 seconds (24h), not 1440.** The old
@@ -74,6 +75,18 @@ Two places handle the value in the CLI and call `utils.refang_input(api, value)`
 - **CLI-owned requests.** `metadata analyze-ip` goes through `Polyswarm.submit_url`, which builds its request with `_single` rather than an SDK endpoint method, so it refangs explicitly.
 
 Hashes and ids are never touched. Neither is a `--qrcode-file` path on `scan url` / `sandbox url`, and that exemption lives in the SDK, not in CLI code: a `preprocessing={'type': 'qrcode'}` submission skips refanging entirely (pinned here by the two qrcode tests in `tests/refang_test.py`). Tests: `tests/refang_test.py`, mocking at the SDK transport so the SDK's own refang is exercised — see [`04-testing.md`](./04-testing.md) §Style 4.
+
+## Deletion refusals
+
+`deletion create` and `deletion get` render a refusal from the server as one line, `The server refused the request (HTTP <status>, <errors.code>): <server message>`, leaving out the code or the message when the error envelope has none. It is raised as a CLI `PolyswarmException`, so `ExceptionHandlingGroup` exits 2 with no traceback (`_refusals_as_messages` in `client/deletion.py`). The statuses that count as refusals are 400, 401 (no Artifact Deletion feature, or no access to the community), 403 (a key without the team owner or admin role, a public community) and 422 (a URL artifact, an instance not processed yet).
+
+Without the conversion, 400, 401 and 403 print the SDK's generic error, a dump of the request with the server's message near the end; and a 422, which the SDK raises as `FailedInstanceException`, exits 1, the no-results/not-found code. A refusal is neither. A 404 (no such instance or deletion) keeps exit 1. A 429 and a 5xx keep the generic path: they say nothing about whether this deletion is allowed.
+
+The message and the codes belong to the server. The CLI prints them verbatim and never maps a code to wording of its own, so a new code or a reworded message needs no CLI change. `rules favorite` and `search ioc` convert one specific code into a message with a CLI-side remedy; here every refusal status is converted the same way, because the remedy (a feature grant, a different key, a different instance) is the server's to explain.
+
+**No confirmation prompt.** A deletion cannot be undone, but no destructive command in this CLI prompts (`kgb delete`, `rules delete`, …), and the server is the gate. `--help` states the irreversibility and that the deletion covers every copy of the sha256 in the community, whoever submitted it. Repeating `create` is safe: the server returns the deletion in progress or runs it again.
+
+**A FAILED deletion is a successful read.** `deletion get` on a FAILED deletion exits 0 and renders its state and `error` code. The failure belongs to the deletion, not to the command, and repeating `deletion create` on the instance retries it.
 
 ## Adding to the catalogue
 

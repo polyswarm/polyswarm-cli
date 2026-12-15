@@ -28,6 +28,9 @@ class SHA256Output(base.BaseOutput):
     def tag_link(self, result):
         click.echo(result.sha256, file=self.out)
 
+    def artifact_deletion(self, result):
+        click.echo(result.sha256, file=self.out)
+
     def metadata(self, result):
         if result.sha256:
             click.echo(result.sha256, file=self.out)

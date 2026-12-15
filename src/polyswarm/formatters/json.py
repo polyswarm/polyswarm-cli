@@ -184,6 +184,9 @@ class JSONOutput(base.BaseOutput):
     def sample(self, result):
         click.echo(self._to_json(result.json), file=self.out)
 
+    def artifact_deletion(self, result):
+        click.echo(self._to_json(result.json), file=self.out)
+
 class PrettyJSONOutput(JSONOutput):
     name = 'pretty-json'
 
