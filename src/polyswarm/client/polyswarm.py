@@ -29,6 +29,7 @@ from polyswarm.client.engine import engine
 from polyswarm.client.event import activity
 from polyswarm.client.report import report
 from polyswarm.client.bundle import bundle
+from polyswarm.client.deletion import deletion
 from polyswarm.client.report_template import report_template
 from polyswarm.client.account import account
 from polyswarm.client.notification import notification
@@ -76,7 +77,8 @@ def resolve_api_uri(api_uri, api_uri_from_cli, shortcuts):
     command-line --api-uri. An ambient ``POLYSWARM_API_URI`` does **not**
     conflict with a shortcut — the explicit flag wins. With no shortcut, an
     explicit --api-uri or the env var is used; with nothing at all, default to
-    production.
+    production. That URI loses any trailing ``/`` and, if it does not end in
+    ``/vN``, triggers a warning on stderr (it is never rewritten).
     """
     selected = [name for name, enabled in shortcuts.items() if enabled]
     if len(selected) > 1:
@@ -88,6 +90,12 @@ def resolve_api_uri(api_uri, api_uri_from_cli, shortcuts):
     if selected:
         return API_URI_SHORTCUTS[selected[0]]
     if api_uri is not None:
+        api_uri = api_uri.rstrip('/')
+        # stderr only: keeps json/pipe output on stdout clean
+        # any /vN is fine: a newer version inherits the endpoints it does not replace
+        if not api_uri.rpartition('/v')[2].isdecimal():
+            click.echo(f"warning: API URI '{api_uri}' does not end in /vN (e.g. /v3); requests may 404.",
+                       err=True)
         return api_uri
     return PROD_API_URI
 
@@ -244,7 +252,7 @@ commands = [
     rules, link, tag, family, metadata,
     engine, known, sandbox, sandbox_list,
     activity, report, report_template, account, bundle, notification, sample,
-    kgb,
+    kgb, deletion,
 ]
 
 for command in commands:
